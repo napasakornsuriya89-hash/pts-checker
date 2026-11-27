@@ -1,0 +1,1110 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>[hidden]{display:none!important}body{margin:0}</style>
+</head>
+<body>
+<title>โปรแกรมตรวจสอบสิทธิ พ.ต.ส.</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=Sarabun:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: ledger-style tool — tabs on top; checker = form column + sticky verdict slip; registry = summary strip + table */
+:root{
+  --bg:#f3f6f4; --surface:#ffffff; --sunk:#e8eeeb; --line:#d3ddd8; --ink:#17282a; --muted:#5a6d6b;
+  --accent:#0f6655; --accent-ink:#ffffff; --accent-soft:#dcefe8;
+  --ok:#1d7a3e; --ok-soft:#e1f3e6; --warn:#9a5b00; --warn-soft:#fbefd9; --bad:#b3261e; --bad-soft:#fbe4e1;
+  --f-display:"Anuphan","Sarabun",system-ui,sans-serif;
+  --f-body:"Sarabun","Leelawadee UI","Thonburi",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --r:8px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#101917; --surface:#17221f; --sunk:#0c1412; --line:#2b3b37; --ink:#e3ece9; --muted:#9db0ab;
+  --accent:#4cc3a5; --accent-ink:#06201a; --accent-soft:#16352d;
+  --ok:#6fd38e; --ok-soft:#173523; --warn:#f0b357; --warn-soft:#3a2b10; --bad:#ff8a80; --bad-soft:#3d1916; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101917; --surface:#17221f; --sunk:#0c1412; --line:#2b3b37; --ink:#e3ece9; --muted:#9db0ab;
+  --accent:#4cc3a5; --accent-ink:#06201a; --accent-soft:#16352d;
+  --ok:#6fd38e; --ok-soft:#173523; --warn:#f0b357; --warn-soft:#3a2b10; --bad:#ff8a80; --bad-soft:#3d1916; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.6;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+.wrap{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0;line-height:1.3}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;padding:24px 0 16px;border-bottom:2px solid var(--ink)}
+header.top h1{font-size:1.65rem;font-weight:700}
+header.top .sub{color:var(--muted);font-size:.92rem}
+.ref{font-family:var(--f-body);font-size:.82rem;color:var(--muted);letter-spacing:.02em}
+nav.tabs{display:flex;gap:4px;margin:16px 0 20px;border-bottom:1px solid var(--line);overflow-x:auto}
+nav.tabs a{font-family:var(--f-display);font-weight:600;text-decoration:none;color:var(--muted);padding:10px 14px;border-bottom:3px solid transparent;white-space:nowrap}
+nav.tabs a[aria-current="page"]{color:var(--ink);border-color:var(--accent)}
+nav.tabs a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.count{font-family:var(--f-mono);font-size:.75rem;background:var(--sunk);border-radius:99px;padding:1px 7px;margin-left:6px}
+
+/* checker */
+.check{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:24px;align-items:start}
+@media (max-width:900px){.check{grid-template-columns:minmax(0,1fr)}}
+fieldset{border:0;margin:0 0 20px;padding:0}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px 18px 20px;margin-bottom:16px}
+.step legend{float:left;width:100%;display:flex;align-items:baseline;gap:10px;margin-bottom:12px;padding:0}
+.step legend b{font-family:var(--f-mono);font-size:.8rem;color:var(--accent);border:1px solid var(--accent);border-radius:4px;padding:0 6px}
+.step legend span{font-family:var(--f-display);font-weight:600;font-size:1.08rem}
+.step legend em{font-style:normal;color:var(--muted);font-size:.85rem;margin-left:auto}
+.grid2{clear:both;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+@media (max-width:560px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.full{grid-column:1/-1}
+.org{clear:both;display:flex;flex-direction:column;gap:10px;margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+#j18box{display:flex;flex-direction:column;gap:10px}
+#j18box[hidden],.grid2[hidden]{display:none}
+.orghead{font-family:var(--f-display);font-weight:600;font-size:.92rem}
+label.same{display:flex;gap:8px;align-items:flex-start;font-size:.92rem;cursor:pointer}
+label.same input{margin-top:5px;accent-color:var(--accent)}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:.88rem;color:var(--muted);min-width:0}
+input[type=text],input[type=date],input[type=search],select{font:inherit;font-size:1rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;width:100%;min-width:0}
+.hint{font-size:.82rem;color:var(--muted)}
+.crit{clear:both;display:flex;flex-direction:column;gap:14px}
+.crit h3{font-size:.95rem;font-weight:600;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.crit h3 .rate{font-family:var(--f-mono);font-size:.85rem;color:var(--accent)}
+.opt{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:start;padding:9px 12px;border:1px solid var(--line);border-radius:6px;cursor:pointer;background:var(--bg)}
+.opt:hover{border-color:var(--accent)}
+.opt:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.opt input{margin-top:5px;accent-color:var(--accent)}
+.opt .no{font-family:var(--f-mono);font-size:.78rem;color:var(--muted);white-space:nowrap;margin-top:3px}
+.opts{display:flex;flex-direction:column;gap:6px}
+.ev{clear:both;display:flex;flex-direction:column;gap:6px}
+.ev label{display:flex;gap:10px;align-items:flex-start;padding:7px 10px;border-radius:6px;background:var(--bg);border:1px solid var(--line);cursor:pointer}
+.ev label:has(input:checked){border-color:var(--ok);background:var(--ok-soft)}
+.ev input[type=checkbox]{margin-top:5px;accent-color:var(--ok)}
+.ev .evt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;flex:1;min-width:0}
+.ev .evin{flex:1 1 200px;min-width:0;font:inherit;font-size:.95rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+.ev .tag{font-size:.72rem;font-family:var(--f-mono);color:var(--muted);margin-left:auto;white-space:nowrap;padding-top:3px}
+.empty-note{clear:both;color:var(--muted);font-size:.92rem;padding:8px 0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:4px 12px;cursor:pointer;background:var(--bg);font-size:.92rem;color:var(--ink)}
+.seg label:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.seg input{accent-color:var(--accent)}
+
+/* verdict slip */
+aside.slip{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);background:var(--surface);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+@media (max-width:900px){aside.slip{position:static}}
+.slip .head{padding:14px 18px;border-bottom:1px dashed var(--line);display:flex;justify-content:space-between;gap:8px;align-items:center}
+.slip .head h2{font-size:1rem}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;font-weight:600;border-radius:99px;padding:2px 10px;white-space:nowrap}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.p-ok{color:var(--ok);background:var(--ok-soft)} .p-warn{color:var(--warn);background:var(--warn-soft)} .p-bad{color:var(--bad);background:var(--bad-soft)} .p-mute{color:var(--muted);background:var(--sunk)}
+.amount{padding:16px 18px 8px;display:flex;align-items:baseline;gap:8px}
+.amount b{font-family:var(--f-mono);font-size:2.3rem;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.amount span{color:var(--muted)}
+dl.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0;padding:4px 18px 14px;font-size:.92rem}
+dl.kv dt{color:var(--muted)} dl.kv dd{margin:0;font-weight:500}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.issues{margin:0 18px 14px;padding:10px 12px;border-radius:6px;font-size:.9rem}
+.issues ul{margin:4px 0 0;padding-left:18px}
+.issues.bad{background:var(--bad-soft);color:var(--bad)} .issues.warn{background:var(--warn-soft);color:var(--warn)} .issues.ok{background:var(--ok-soft);color:var(--ok)}
+.level{margin:0 18px 14px;font-size:.86rem;border-left:3px solid var(--accent);padding:2px 0 2px 10px;color:var(--muted)}
+.level strong{color:var(--ink)}
+details.formtext{border-top:1px dashed var(--line);padding:10px 18px}
+details.formtext summary{cursor:pointer;font-family:var(--f-display);font-weight:600;font-size:.95rem}
+details.formtext pre{white-space:pre-wrap;font-family:var(--f-body);font-size:.88rem;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;margin:8px 0;max-height:320px;overflow:auto}
+.actions{display:flex;flex-wrap:wrap;gap:8px;padding:14px 18px;border-top:1px solid var(--line);background:var(--sunk)}
+button{font:inherit;font-size:.95rem;border-radius:6px;padding:8px 14px;cursor:pointer;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+button.primary:disabled{opacity:.45;cursor:not-allowed}
+button.link{border:0;background:none;color:var(--accent);padding:4px 6px}
+button.danger{color:var(--bad)}
+.toast{font-size:.86rem;color:var(--ok);align-self:center}
+.example{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:var(--warn-soft);color:var(--warn);border-radius:var(--r);padding:8px 14px;margin-bottom:16px;font-size:.9rem}
+
+/* registry */
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:16px}
+.strip div{background:var(--surface);padding:12px 16px}
+.strip small{display:block;color:var(--muted);font-size:.8rem}
+.strip b{font-family:var(--f-mono);font-size:1.35rem;font-variant-numeric:tabular-nums}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.toolbar input[type=search]{flex:1 1 220px;width:auto}
+.toolbar select{width:auto}
+.tablebox{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
+table{border-collapse:collapse;width:100%;font-size:.92rem;min-width:860px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--f-display);font-weight:600;font-size:.82rem;color:var(--muted);background:var(--sunk);letter-spacing:.02em;white-space:nowrap}
+td.num{text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:0}
+.sub2{display:block;color:var(--muted);font-size:.82rem}
+.reg-empty{padding:40px 20px;text-align:center;color:var(--muted)}
+.reg-empty h3{color:var(--ink);font-size:1.1rem;margin-bottom:6px}
+.banner{font-size:.86rem;color:var(--muted);margin:0 0 12px}
+.confirm{display:inline-flex;gap:4px;align-items:center;font-size:.85rem}
+
+/* rates */
+.rates{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.rcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.rcard h3{font-size:1rem;margin-bottom:8px}
+.rcard table{min-width:0;font-size:.88rem}
+.rcard td,.rcard th{padding:5px 6px}
+.notes{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 20px;margin-top:16px;max-width:none}
+.notes h3{font-size:1.02rem;margin-bottom:6px}
+.notes ul{margin:0;padding-left:20px} .notes li{margin:3px 0}
+/* document preview — paper stays white in both themes on purpose */
+.docview{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;
+  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+.docview[hidden]{display:none}
+.docbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--surface);font-family:var(--f-display)}
+.docscroll{flex:1;overflow:auto;padding:20px 16px;background:var(--sunk)}
+.a4{--paper:#ffffff;--paper-ink:#000000;font-variant-emoji:text;background:var(--paper);color:var(--paper-ink);width:21cm;max-width:100%;margin:0 auto;padding:1cm 1.5cm 1.5cm 2.5cm;
+  font-family:"TH SarabunIT๙","TH SarabunPSK","Sarabun",serif;font-size:15px;line-height:1.55;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.a4 .pg{border-top:1px dashed #999;margin:28px -1.5cm 24px -2.5cm}
+@media (max-width:600px){.a4{padding:20px 16px;font-size:13px}.a4 .pg{margin:20px -16px}}
+footer{margin-top:28px;font-size:.8rem;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+<header class="top">
+  <div>
+    <h1>ตรวจสอบสิทธิ พ.ต.ส.</h1>
+    <div class="sub">กลุ่มงานบริหารทรัพยากรบุคคล โรงพยาบาลสันป่าตอง</div>
+  </div>
+  <div class="ref">ประกาศ ก.พ. (ฉบับที่ 3) พ.ศ. 2560 · แนวทาง สป.สธ. พ.ศ. 2569 (ว11993)</div>
+</header>
+
+<nav class="tabs" aria-label="หน้า">
+  <a href="#check" data-tab="check">ตรวจสอบรายบุคคล</a>
+  <a href="#registry" data-tab="registry">ทะเบียนผู้รับ พ.ต.ส.<span class="count" id="regCount">0</span></a>
+  <a href="#rates" data-tab="rates">อัตราและหลักเกณฑ์</a>
+</nav>
+
+<!-- ============ CHECK ============ -->
+<section id="v-check">
+  <div class="example" id="exampleBar">
+    <span>ข้อมูลในฟอร์มเป็นตัวอย่าง (พยาบาลวิชาชีพ ห้องคลอด) เพื่อให้เห็นการทำงาน</span>
+    <button type="button" class="link" id="clearBtn">ล้างฟอร์ม เริ่มรายใหม่</button>
+  </div>
+  <div class="check">
+    <form id="f" autocomplete="off">
+      <fieldset class="step">
+        <legend><b>1</b><span>ผู้ขอรับสิทธิ</span><em>ช่อง (1)–(5)</em></legend>
+        <div class="grid2">
+          <label class="f full">กรณีที่ยื่น (1)
+            <select id="caseType">
+              <option value="1">บรรจุใหม่ หรือตรวจสอบสิทธิครั้งแรก</option>
+              <option value="2">แก้ไขข้อมูลสิทธิโดยไม่เปลี่ยนอัตราเงิน พ.ต.ส.</option>
+              <option value="3">แก้ไขข้อมูลสิทธิโดยเปลี่ยนอัตราเงิน พ.ต.ส.</option>
+              <option value="4">ขอรับเงิน พ.ต.ส. รายเดือนปกติ</option>
+            </select>
+          </label>
+          <label class="f full">เรียน (2)
+            <select id="toWhom">
+              <option>ผู้อำนวยการโรงพยาบาลสันป่าตอง</option>
+              <option>นายแพทย์สาธารณสุขจังหวัดเชียงใหม่</option>
+            </select>
+          </label>
+          <label class="f">คำนำหน้า ชื่อ-สกุล (3)<input type="text" id="name" placeholder="นางสาว..."></label>
+          <label class="f">ประเภทบุคลากร
+            <select id="emp">
+              <option value="gov">ข้าราชการ</option>
+              <option value="moph">พนักงานกระทรวงสาธารณสุข</option>
+              <option value="govemp">พนักงานราชการ</option>
+              <option value="temp">ลูกจ้างชั่วคราว / ลูกจ้างประจำ</option>
+            </select>
+          </label>
+          <label class="f">ตำแหน่งและระดับ (4)<input type="text" id="posTitle" placeholder="พยาบาลวิชาชีพชำนาญการ"></label>
+        </div>
+        <div class="org">
+          <div class="orghead">ส่วนราชการที่ผู้มีสิทธิปฏิบัติราชการ/ช่วยราชการ (5.1)</div>
+          <div class="seg" role="radiogroup" aria-label="ส่วนราชการ (5.1)">
+              <label><input type="radio" name="o1" value="r" checked> ส่วนภูมิภาค</label>
+              <label><input type="radio" name="o1" value="c"> ส่วนกลาง</label>
+            </div>
+            <div class="grid2" id="o1r">
+              <label class="f full">กลุ่มงานหรือแผนก<input type="text" id="unit" placeholder="กลุ่มงานการพยาบาล งานห้องคลอด"></label>
+              <label class="f">โรงพยาบาล / สำนักงานสาธารณสุขอำเภอ<input type="text" id="o1Hosp" value="โรงพยาบาลสันป่าตอง"></label>
+              <label class="f">สำนักงานสาธารณสุขจังหวัด<input type="text" id="o1Prov" value="เชียงใหม่"></label>
+            </div>
+            <div class="grid2" id="o1c" hidden>
+              <label class="f">กลุ่มงานหรือกลุ่ม<input type="text" id="o1Grp"></label>
+              <label class="f">กอง / สำนัก / สำนักงานเขตสุขภาพ<input type="text" id="o1Div"></label>
+            </div>
+          <label class="same"><input type="checkbox" id="sameJ18" checked> ส่วนราชการที่มีบัญชีถือจ่ายเงินเดือน (จ.18) เป็นหน่วยงานเดียวกัน</label>
+          <div id="j18box" hidden>
+            <div class="orghead">ส่วนราชการที่ผู้มีสิทธิมีบัญชีถือจ่ายเงินเดือน (จ.18) (5.2)</div>
+            <div class="seg" role="radiogroup" aria-label="ส่วนราชการ (5.2)">
+              <label><input type="radio" name="o2" value="r" checked> ส่วนภูมิภาค</label>
+              <label><input type="radio" name="o2" value="c"> ส่วนกลาง</label>
+            </div>
+            <div class="grid2" id="o2r">
+              <label class="f full">กลุ่มงานหรือแผนก<input type="text" id="o2Unit" placeholder="กลุ่มงานการพยาบาล งานห้องคลอด"></label>
+              <label class="f">โรงพยาบาล / สำนักงานสาธารณสุขอำเภอ<input type="text" id="o2Hosp" value="โรงพยาบาลสันป่าตอง"></label>
+              <label class="f">สำนักงานสาธารณสุขจังหวัด<input type="text" id="o2Prov" value="เชียงใหม่"></label>
+            </div>
+            <div class="grid2" id="o2c" hidden>
+              <label class="f">กลุ่มงานหรือกลุ่ม<input type="text" id="o2Grp"></label>
+              <label class="f">กอง / สำนัก / สำนักงานเขตสุขภาพ<input type="text" id="o2Div"></label>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="step">
+        <legend><b>2</b><span>ตำแหน่งตามบัญชีท้ายประกาศ ก.พ.</span><em>ช่อง (6)–(7)</em></legend>
+        <div class="grid2">
+          <label class="f">ปฏิบัติหน้าที่หลักของตำแหน่ง (6)
+            <select id="pos"></select>
+          </label>
+          <div class="f full" role="group" aria-labelledby="sideLbl"><span id="sideLbl">ปฏิบัติงานตามมาตรฐานกำหนดตำแหน่งในด้าน (7) เลือกได้หลายข้อ</span>
+            <div class="seg" id="sides">
+              <label><input type="checkbox" name="side" value="ด้านการปฏิบัติการ" checked> ด้านการปฏิบัติการ</label>
+              <label><input type="checkbox" name="side" value="ด้านการวางแผน"> ด้านการวางแผน</label>
+              <label><input type="checkbox" name="side" value="ด้านการประสานงาน"> ด้านการประสานงาน</label>
+              <label><input type="checkbox" name="side" value="ด้านการบริการ"> ด้านการบริการ</label>
+            </div>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="step">
+        <legend><b>3</b><span>ลักษณะงานที่ได้รับมอบหมาย</span><em>ช่อง (8)–(11)</em></legend>
+        <div class="crit" id="crit"></div>
+        <div id="md24" class="grid2" hidden style="margin-top:12px">
+          <label class="f">วันเริ่มปฏิบัติงานใน รพช. ต่อเนื่อง (นับเพิ่มพูนทักษะเป็นปีที่ 1)<input type="text" id="md24start_th" class="thdate" data-for="md24start" inputmode="numeric" placeholder="วว/ดด/ปปปป เช่น 1/10/2569" autocomplete="off"><input type="hidden" id="md24start"><span class="hint" id="md24start_hint"></span></label>
+          <div class="f hint" id="md24info" style="align-self:end"></div>
+        </div>
+      </fieldset>
+
+      <fieldset class="step">
+        <legend><b>4</b><span>หลักฐานประกอบ</span><em>ช่อง (12)–(13)</em></legend>
+        <div class="grid2" style="margin-bottom:12px">
+          <label class="f">วันที่เริ่มปฏิบัติงานตามข้อที่ขอ (12)<input type="text" id="startDate_th" class="thdate" data-for="startDate" inputmode="numeric" placeholder="วว/ดด/ปปปป เช่น 1/10/2569" autocomplete="off"><input type="hidden" id="startDate"><span class="hint" id="startDate_hint"></span></label>
+          <label class="f">ใบอนุญาตประกอบวิชาชีพ เลขที่<input type="text" id="licNo" placeholder="เช่น 4511234567" autocomplete="off"></label>
+          <label class="f">ใบอนุญาตประกอบวิชาชีพ หมดอายุวันที่<input type="text" id="licExp_th" class="thdate" data-for="licExp" inputmode="numeric" placeholder="วว/ดด/ปปปป เช่น 1/10/2569" autocomplete="off"><input type="hidden" id="licExp"><span class="hint" id="licExp_hint"></span><label class="same" style="color:var(--ink)"><input type="checkbox" id="licLife"> ใบอนุญาตตลอดชีพ (ไม่มีวันหมดอายุ)</label></label>
+        </div>
+        <div class="ev" id="ev"><p class="empty-note">เลือกลักษณะงานในขั้นที่ 3 ก่อน แล้วรายการหลักฐานจะแสดงที่นี่</p></div>
+      </fieldset>
+    </form>
+
+    <aside class="slip" aria-live="polite">
+      <div class="head"><h2>ผลการตรวจสอบ</h2><span id="statusPill" class="pill p-mute">ยังไม่ครบข้อมูล</span></div>
+      <div class="amount"><b id="rateOut">–</b><span>บาท/เดือน</span></div>
+      <dl class="kv">
+        <dt>ตำแหน่ง</dt><dd id="oPos">–</dd>
+        <dt>กลุ่ม / ข้อ</dt><dd id="oGroup">–</dd>
+        <dt>รหัสอ้างอิง</dt><dd id="oCode" class="mono">–</dd>
+        <dt>ใบอนุญาต</dt><dd id="oLic">–</dd>
+      </dl>
+      <div id="levelOut" class="level" hidden></div>
+      <div id="issuesOut" class="issues" hidden></div>
+      <details class="formtext" id="ftBox">
+        <summary>ข้อความสำหรับกรอกแบบตรวจสอบสิทธิ</summary>
+        <pre id="formText"></pre>
+        <button type="button" id="copyFt">คัดลอกข้อความ</button>
+      </details>
+      <div class="actions">
+        <button type="button" class="primary" id="saveBtn" disabled>บันทึกลงทะเบียน</button>
+        <button type="button" id="docBtn" disabled>จัดทำเอกสาร</button>
+        <button type="button" id="newBtn">รายใหม่</button>
+        <span class="toast" id="toast"></span>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<div id="docView" class="docview" hidden role="dialog" aria-modal="true" aria-label="ตัวอย่างเอกสาร">
+  <div class="docbar">
+    <strong>แบบตรวจสอบข้อมูลสิทธิ พ.ต.ส. พ.ศ. 2569</strong>
+    <span class="toast" id="toast3"></span>
+    <span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+      <button type="button" class="primary" id="dlDoc">ดาวน์โหลดไฟล์ Word</button>
+      <button type="button" class="primary" id="dlPdf">ดาวน์โหลด PDF</button>
+      <button type="button" id="permBtn" hidden>เปิดสิทธิ์ดาวน์โหลด</button>
+      <button type="button" id="closeDoc">ปิด</button>
+    </span>
+  </div>
+  <div class="docscroll"><div class="a4" id="docPaper"></div></div>
+</div>
+
+<!-- ============ REGISTRY ============ -->
+<section id="v-registry" hidden>
+  <p class="banner" id="storeNote">กำลังเชื่อมต่อทะเบียน…</p>
+  <div class="strip">
+    <div><small>ผู้มีรายชื่อในทะเบียน</small><b id="sN">0</b></div>
+    <div><small>มีสิทธิ หลักฐานครบ</small><b id="sOk">0</b></div>
+    <div><small>รอหลักฐาน / ไม่มีสิทธิ</small><b id="sPend">0</b></div>
+    <div><small>รวมเงิน พ.ต.ส. ต่อเดือน (ผู้มีสิทธิ)</small><b id="sSum">0</b></div>
+    <div><small>ใบอนุญาตหมดอายุ / ภายใน 90 วัน</small><b id="sLic">0</b></div>
+  </div>
+  <div class="toolbar">
+    <input type="search" id="q" placeholder="ค้นหาชื่อ ตำแหน่ง หน่วยงาน หรือรหัส">
+    <select id="fStatus">
+      <option value="">ทุกสถานะ</option><option value="ok">มีสิทธิ หลักฐานครบ</option>
+      <option value="pending">รอหลักฐาน</option><option value="no">ไม่มีสิทธิ</option><option value="lic">ใบอนุญาตใกล้หมด/หมดอายุ</option>
+    </select>
+    <select id="fPos"><option value="">ทุกตำแหน่ง</option></select>
+    <button type="button" id="copyTable">คัดลอกตารางไปวาง Excel</button>
+    <button type="button" id="dlCsv" hidden>ดาวน์โหลด CSV</button>
+    <span class="toast" id="toast2"></span>
+  </div>
+  <div class="tablebox">
+    <table>
+      <thead><tr><th>ชื่อ-สกุล</th><th>ตำแหน่ง / หน่วยงาน</th><th>กลุ่ม/ข้อ</th><th>รหัส</th><th style="text-align:right">อัตรา</th><th>เริ่ม</th><th>ใบอนุญาตหมดอายุ</th><th>สถานะ</th><th></th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table>
+    <div class="reg-empty" id="regEmpty"><h3>ยังไม่มีรายชื่อในทะเบียน</h3>ตรวจสอบรายบุคคลในแท็บแรก แล้วกด “บันทึกลงทะเบียน” รายชื่อจะมาแสดงที่นี่</div>
+  </div>
+</section>
+
+<!-- ============ RATES ============ -->
+<section id="v-rates" hidden>
+  <div class="rates" id="rateCards"></div>
+  <div class="notes">
+    <h3>ประเด็นสำคัญตามแนวทาง สป.สธ. พ.ศ. 2569 (ใช้ตั้งแต่ 1 ต.ค. 2569)</h3>
+    <ul>
+      <li>พ.ต.ส. เป็นสิทธิของ<b>ข้าราชการพลเรือน</b>ที่ได้รับคำสั่งให้ปฏิบัติหน้าที่ตามบัญชีท้ายประกาศ ก.พ. เท่านั้น</li>
+      <li>นพ./ทพ./ภก. กลุ่ม 1 และสหวิชาชีพ: HR ตรวจคุณสมบัติตามลำดับแล้วเสนอผู้มีอำนาจ</li>
+      <li>นพ. กลุ่ม 2–3, ทพ. กลุ่ม 2–3, ภก. กลุ่ม 2 และพยาบาลวิชาชีพทุกกลุ่ม: ต้องแนบหลักฐานตามกลุ่มและข้อที่ขอ</li>
+      <li>ตรวจสอบคุณสมบัติทุกครั้งก่อนเบิกจ่าย และบันทึกข้อมูลในโปรแกรมเบิกจ่าย พ.ต.ส. ของ สป.สธ.</li>
+      <li>ข้อมูลไม่ถูกต้อง แจ้งผู้มีสิทธิแก้ไขภายใน 15 วัน หากไม่แก้ไขให้จ่ายในอัตราที่ถูกต้อง และตั้งกรรมการตรวจสอบข้อเท็จจริงเบื้องต้น</li>
+      <li>ราชการส่วนภูมิภาค ผู้อนุมัติ (ช่อง 20) คือ นพ.สสจ. (หรือ ผอ.รพศ./รพท. กรณีได้รับมอบอำนาจ)</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  รหัสอ้างอิง (นพ, ทพ, ภก, พว, สว) เรียงตามลำดับข้อในบัญชีท้ายประกาศ ก.พ. ใช้ประกอบการตรวจสอบเท่านั้น ให้ยืนยันรหัสกับโปรแกรมเบิกจ่าย พ.ต.ส. ของ สป.สธ. ก่อนบันทึกทุกครั้ง
+</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+(function(){
+"use strict";
+// ---------- data ----------
+const EV_APPOINT = {id:"appoint", t:"คำสั่งแต่งตั้งให้ดำรงตำแหน่ง (คุณสมบัติเฉพาะตามมาตรฐานกำหนดตำแหน่ง)"};
+const EV_DEGREE  = {id:"degree",  t:"สำเนาวุฒิการศึกษา"};
+const EV_LICENSE = {id:"license", t:"สำเนาใบอนุญาตประกอบวิชาชีพ"};
+const EV_CERT    = {id:"cert",    t:"สำเนาวุฒิบัตร", opt:true, input:"ระบุสาขา"};
+const EV_TRAIN   = {id:"train",   t:"สำเนาหลักฐานผ่านการอบรม", opt:true, input:"ระบุหลักสูตร"};
+const EV_OTHER   = {id:"other",   t:"อื่นๆ", opt:true, input:"ระบุเอกสาร"};
+let evText = {cert:"", train:"", other:""};
+const evLabel = e => e.id==="license" && $("licNo").value.trim() ? `${e.t} เลขที่ ${$("licNo").value.trim()}` : e.input && evText[e.id] ? (e.id==="other" ? evText[e.id] : `${e.t} ${evText[e.id]}`) : e.t;
+const EV_ASSIGN  = "คำสั่ง/หลักฐานการมอบหมายให้ปฏิบัติงานตามข้อที่ขอ";
+const NURSE_TEACH = ["หลักฐานการร่วมให้บริการอย่างน้อย 8 ชั่วโมง/สัปดาห์"];
+
+const POS = [
+ {k:"md", label:"นายแพทย์ / ผู้อำนวยการเฉพาะด้าน (แพทย์)", short:"นายแพทย์", fam:"นพ", l2:[2,3], groups:[
+   {g:1, rate:5000, items:[{c:"นพ11", no:"–", t:"ปฏิบัติหน้าที่หลักของตำแหน่งตามมาตรฐานกำหนดตำแหน่ง", ev:[]}]},
+   {g:2, rate:10000, items:[
+     {c:"นพ21", no:"2.1", t:"ได้รับวุฒิบัตร/หนังสืออนุมัติจากแพทยสภา ในสาขานอกเหนือจากกลุ่มที่ 3", ev:["สำเนาวุฒิบัตรหรือหนังสืออนุมัติจากแพทยสภา"]},
+     {c:"นพ22", no:"2.2", t:"ได้รับปริญญาโท/เอกทางการแพทย์หรือสาธารณสุขที่เกี่ยวข้อง ที่ ก.พ. หรือ ก.ก.บ. อื่นรับรอง", ev:["สำเนาปริญญาบัตร ป.โท/ป.เอก","หลักฐานการรับรองคุณวุฒิ"]},
+     {c:"นพ23", no:"2.3", t:"ได้รับมอบหมายเป็นผู้รับผิดชอบหลักในการพัฒนาระบบคุณภาพ มีผลงานเป็นที่ประจักษ์ตามจำนวนที่ สำนักงาน ก.พ. และกระทรวงการคลังกำหนด", ev:["คำสั่งมอบหมายเป็นผู้รับผิดชอบหลักการพัฒนาระบบคุณภาพ","หลักฐานผลงานด้านคุณภาพ"]},
+     {c:"นพ24", no:"2.4", t:"ปฏิบัติงานใน รพช./สถานบริการระดับอำเภอ/ศูนย์บริการระดับชุมชนต่อเนื่อง ผลประเมินระดับดีติดต่อกันมากกว่า 4 ปี (นับเพิ่มพูนทักษะเป็นปีที่ 1)", ev:["หลักฐานการปฏิบัติงานต่อเนื่อง (คำสั่ง/ประวัติรับราชการ)","ผลการประเมินการปฏิบัติงานระดับดีทุกรอบ"], md24:true}
+   ]},
+   {g:3, rate:15000, items:[
+     ["นพ31","3.1","พยาธิวิทยาทั่วไป"],["นพ32","3.2","พยาธิวิทยากายวิภาค"],["นพ33","3.3","พยาธิวิทยาคลินิก"],
+     ["นพ34","3.4","นิติเวชศาสตร์"],["นพ35","3.5","จิตเวชศาสตร์"],["นพ36","3.6","จิตเวชศาสตร์เด็กและวัยรุ่น"],
+     ["นพ37","3.7","ประสาทศัลยศาสตร์"],["นพ38","3.8","ศัลยศาสตร์ทรวงอก"],["นพ39","3.9","เวชศาสตร์ป้องกัน (แขนงระบาดวิทยา)"]
+   ].map(([c,no,s])=>({c,no,t:"วุฒิบัตร/หนังสืออนุมัติจากแพทยสภา สาขา"+s, ev:["สำเนาวุฒิบัตร/หนังสืออนุมัติ สาขา"+s]}))}
+ ]},
+ {k:"dent", label:"ทันตแพทย์ / ผู้อำนวยการเฉพาะด้าน (ทันตแพทย์)", short:"ทันตแพทย์", fam:"ทพ", l2:[2,3], groups:[
+   {g:1, rate:5000, items:[{c:"ทพ11", no:"–", t:"ปฏิบัติหน้าที่หลักของตำแหน่งตามมาตรฐานกำหนดตำแหน่ง", ev:[]}]},
+   {g:2, rate:7500, items:[{c:"ทพ21", no:"–", t:"ได้รับปริญญาโท/เอกทางทันตแพทย์หรือสาธารณสุขที่เกี่ยวข้อง ที่ ก.พ. หรือ ก.ก.บ. อื่นรับรอง", ev:["สำเนาปริญญาบัตร ป.โท/ป.เอก","หลักฐานการรับรองคุณวุฒิ"]}]},
+   {g:3, rate:10000, items:[{c:"ทพ31", no:"–", t:"ได้รับวุฒิบัตร/หนังสืออนุมัติจากทันตแพทยสภา", ev:["สำเนาวุฒิบัตรหรือหนังสืออนุมัติจากทันตแพทยสภา"]}]}
+ ]},
+ {k:"pharm", label:"เภสัชกร / ผู้อำนวยการเฉพาะด้าน (เภสัชกรรม)", short:"เภสัชกร", fam:"ภก", l2:[2], groups:[
+   {g:1, rate:1500, items:[{c:"ภก11", no:"–", t:"ปฏิบัติหน้าที่หลักของตำแหน่งตามมาตรฐานกำหนดตำแหน่ง", ev:[]}]},
+   {g:2, rate:3000, items:[
+     {c:"ภก21", no:"2.1", t:"การเตรียมยาหรือวิเคราะห์ยาเคมีบำบัด", ev:[EV_ASSIGN]},
+     {c:"ภก22", no:"2.2", t:"ให้คำปรึกษาด้านยาในกลุ่มโรคติดต่อร้ายแรง (เอดส์ วัณโรค ฯลฯ) ในคลินิกเฉพาะหรือพื้นที่เฉพาะแยกจากการจ่ายยาปกติ", ev:[EV_ASSIGN,"คำสั่งจัดตั้งคลินิกเฉพาะ/พื้นที่เฉพาะ"]},
+     {c:"ภก23", no:"2.3", t:"งานคุ้มครองผู้บริโภคเกี่ยวกับการตรวจจับและทำคดี", ev:[EV_ASSIGN]}
+   ]}
+ ]},
+ {k:"nurse", label:"พยาบาลวิชาชีพ", short:"พยาบาลวิชาชีพ", fam:"พว", l2:[1,2,3], groups:[
+   {g:1, rate:1000, items:[
+     {c:"พว1x", no:"1.1", t:"บริการพยาบาลแผนกผู้ป่วยนอก (OPD)", ev:[EV_ASSIGN]},
+     {c:"พว1x", no:"1.1", t:"การพยาบาลครอบครัวและชุมชน / บริการพยาบาลอนามัยชุมชน", ev:[EV_ASSIGN]},
+     {c:"พว1x", no:"1.1", t:"อนามัยโรงเรียน / อาชีวอนามัย", ev:[EV_ASSIGN]},
+     {c:"พว1x", no:"1.2", t:"อาจารย์พยาบาล สอนและคุมฝึกนักศึกษา ร่วมให้บริการในงานกลุ่ม 1.1", ev:[EV_ASSIGN].concat(NURSE_TEACH)}
+   ]},
+   {g:2, rate:1500, items:[
+     {c:"พว2x", no:"2.1", t:"แผนกอุบัติเหตุและฉุกเฉิน / ห้องสังเกตอาการ", ev:[EV_ASSIGN]},
+     {c:"พว2x", no:"2.1", t:"ห้องคลอด", ev:[EV_ASSIGN]},
+     {c:"พว2x", no:"2.1", t:"ห้องผ่าตัด", ev:[EV_ASSIGN]},
+     {c:"พว2x", no:"2.1", t:"แผนกผู้ป่วยใน", ev:[EV_ASSIGN]},
+     {c:"พว2x", no:"2.2", t:"งานควบคุมการติดเชื้อในโรงพยาบาล (IC)", ev:[EV_ASSIGN]},
+     {c:"พว2x", no:"2.2", t:"งานตรวจบำบัดพิเศษ โดยผ่านการอบรมเฉพาะทางตรงสาขาที่สภาการพยาบาลรับรอง (เคมีบำบัด ไตเทียม กระตุ้นพัฒนาการเด็ก จิต-ประสาท ยาเสพติด ฟื้นฟูสมรรถภาพ Counseling ฯลฯ)", ev:[EV_ASSIGN,"หลักฐานผ่านการอบรมเฉพาะทางตรงสาขา (สภาการพยาบาลรับรอง)"]},
+     {c:"พว2x", no:"2.2", t:"ตรวจบำบัดพิเศษเฉพาะทางอื่น หรือรักษาพยาบาลขั้นต้น โดยผ่านการอบรมหลักสูตรตั้งแต่ 4 เดือนที่สภาการพยาบาลรับรอง", ev:[EV_ASSIGN,"หลักฐานผ่านการอบรมหลักสูตร 4 เดือนขึ้นไป (สภาการพยาบาลรับรอง)"]},
+     {c:"พว2x", no:"2.3", t:"อาจารย์พยาบาล สอนและคุมฝึกนักศึกษา ร่วมให้บริการในงานตาม 2.1 หรือ 2.2", ev:[EV_ASSIGN].concat(NURSE_TEACH)}
+   ]},
+   {g:3, rate:2000, items:[
+     {c:"พว31", no:"3.1", t:"การพยาบาลวิสัญญี โดยผ่านการอบรมหลักสูตรวิสัญญีพยาบาลตั้งแต่ 1 ปี", ev:[EV_ASSIGN,"วุฒิบัตรหลักสูตรวิสัญญีพยาบาล (1 ปีขึ้นไป)"]},
+     {c:"พว32", no:"3.1", t:"การพยาบาลเวชปฏิบัติ โดยได้รับปริญญาโทสาขาการพยาบาลเวชปฏิบัติ (NP)", ev:[EV_ASSIGN,"สำเนาปริญญาโทสาขาการพยาบาลเวชปฏิบัติ"]},
+     {c:"พว33", no:"3.1", t:"การพยาบาลผู้ป่วยหนัก/วิกฤต (ICU, CCU หรือนอกแผนก) โดยผ่านการอบรมหลักสูตรการพยาบาลผู้ป่วยวิกฤต", ev:[EV_ASSIGN,"หลักฐานผ่านการอบรมหลักสูตรการพยาบาลผู้ป่วยวิกฤต"]},
+     {c:"พว34", no:"3.1", t:"การพยาบาลผู้ป่วยติดเชื้อรุนแรงหรืออันตราย (โรคตามประกาศกระทรวงสาธารณสุข)", ev:[EV_ASSIGN]},
+     {c:"พว35", no:"3.1", t:"การปฏิบัติการพยาบาลขั้นสูง (APN) หรือ ป.โทการพยาบาลเฉพาะทางคลินิกที่มีคุณสมบัติสมัครสอบวุฒิบัตร", ev:[EV_ASSIGN,"วุฒิบัตร APN จากสภาการพยาบาล หรือ ป.โทเฉพาะทางคลินิก"]},
+     {c:"พว36", no:"3.2", t:"หัวหน้าทีมควบคุมการพัฒนาระบบคุณภาพการบริการพยาบาล ตามจำนวนที่ สำนักงาน ก.พ. และกระทรวงการคลังกำหนด", ev:["คำสั่งแต่งตั้งหัวหน้าทีมควบคุมการพัฒนาระบบคุณภาพ"]},
+     {c:"พว37", no:"3.3", t:"อาจารย์พยาบาล สอนและคุมฝึกนักศึกษา ร่วมให้บริการในงานตาม 3.1", ev:[EV_ASSIGN].concat(NURSE_TEACH)}
+   ]}
+ ]}
+].concat([
+  ["mt","นักเทคนิคการแพทย์","สว11",[]],
+  ["pt","นักกายภาพบำบัด","สว21",[]],
+  ["rt","นักรังสีการแพทย์","สว31",[]],
+  ["ot","นักกิจกรรมบำบัด / นักอาชีวบำบัด (ด้านกิจกรรมบำบัด)","สว41",["คำสั่งมอบหมายให้ปฏิบัติหน้าที่ด้านกิจกรรมบำบัด (กรณีนักอาชีวบำบัด)"]],
+  ["sp","นักแก้ไขความผิดปกติของการสื่อความหมาย / นักวิชาการศึกษาพิเศษ (ด้านแก้ไขการสื่อความหมาย)","สว51",["คำสั่งมอบหมายให้ปฏิบัติหน้าที่ด้านแก้ไขความผิดปกติของการสื่อความหมาย (กรณีนักวิชาการศึกษาพิเศษ)"]],
+  ["ct","นักเทคโนโลยีหัวใจและทรวงอก","สว61",[]],
+  ["cp","นักจิตวิทยาคลินิก / นักจิตวิทยา (ด้านจิตวิทยาคลินิก)","สว71",["คำสั่งมอบหมายให้ปฏิบัติหน้าที่ด้านจิตวิทยาคลินิก (กรณีนักจิตวิทยา)"]]
+ ].map(([k,label,c,ev])=>({k,label,short:label.split(" / ")[0],fam:"สว",l2:[],allied:true,groups:[{g:1,rate:1000,items:[{c,no:"–",t:"ปฏิบัติหน้าที่หลักของตำแหน่งตามมาตรฐานกำหนดตำแหน่ง",ev}]}]})));
+POS.push({k:"none", label:"ตำแหน่งอื่น (ไม่อยู่ในบัญชีท้ายประกาศ)", short:"ตำแหน่งอื่น", groups:[]});
+const POSMAP = Object.fromEntries(POS.map(p=>[p.k,p]));
+const EMP = {gov:"ข้าราชการ",moph:"พนักงานกระทรวงสาธารณสุข",govemp:"พนักงานราชการ",temp:"ลูกจ้าง"};
+const CASES = {"1":"บรรจุใหม่ หรือตรวจสอบสิทธิครั้งแรก","2":"แก้ไขข้อมูลสิทธิโดยไม่เปลี่ยนอัตราเงิน พ.ต.ส.","3":"แก้ไขข้อมูลสิทธิโดยเปลี่ยนอัตราเงิน พ.ต.ส.","4":"ขอรับเงิน พ.ต.ส. รายเดือนปกติ"};
+
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const baht = n => Number(n||0).toLocaleString("th-TH");
+const MONTHS = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
+function parseD(s){ if(!s) return null; const [y,m,d]=s.split("-").map(Number); return new Date(y,m-1,d); }
+function fmtD(s){ if(s==="life") return "ตลอดชีพ"; const d=parseD(s); return d? `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()+543}` : "–"; }
+function today(){ const t=new Date(); return new Date(t.getFullYear(),t.getMonth(),t.getDate()); }
+function daysTo(s){ const d=parseD(s); return d? Math.round((d-today())/864e5) : null; }
+function licState(s){ if(s==="life") return "ok"; const n=daysTo(s); if(n===null) return "none"; if(n<0) return "expired"; if(n<=90) return "soon"; return "ok"; }
+function itemKey(gi,ii){ return gi+"-"+ii; }
+
+// ---------- form state ----------
+const posSel = $("pos");
+posSel.innerHTML = '<option value="">— เลือกตำแหน่ง —</option>' + POS.map(p=>`<option value="${p.k}">${esc(p.label)}</option>`).join("");
+let current = null; // {gi, ii}
+let editingId = null;
+let evChecked = new Set();
+
+function renderCrit(){
+  const p = POSMAP[posSel.value];
+  const box = $("crit");
+  current = null;
+  if(!p){ box.innerHTML = '<p class="empty-note">เลือกตำแหน่งในขั้นที่ 2 ก่อน</p>'; renderEv(); return; }
+  if(!p.groups.length){ box.innerHTML = '<p class="empty-note">ตำแหน่งนี้ไม่อยู่ในบัญชีท้ายประกาศ ก.พ. (18) จึงไม่มีสิทธิรับ พ.ต.ส.</p>'; renderEv(); return; }
+  box.innerHTML = p.groups.map((g,gi)=>`
+    <div><h3>${p.allied?"กลุ่มสหวิชาชีพ":"กลุ่มที่ "+g.g}<span class="rate">${baht(g.rate)} บาท</span></h3>
+    <div class="opts">${g.items.map((it,ii)=>`
+      <label class="opt"><input type="radio" name="crit" value="${itemKey(gi,ii)}">
+        <span>${esc(it.t)}</span><span class="no">ข้อ ${esc(it.no)} · ${esc(it.c)}</span></label>`).join("")}
+    </div></div>`).join("");
+  if(p.groups.length===1 && p.groups[0].items.length===1){ box.querySelector("input").checked=true; current={gi:0,ii:0}; }
+  renderEv();
+}
+function selectedItem(){
+  const p=POSMAP[posSel.value]; if(!p||!current) return null;
+  const g=p.groups[current.gi]; return {p,g,it:g.items[current.ii]};
+}
+function evList(){
+  const s=selectedItem(); if(!s) return [];
+  const spec=s.it.ev.map((t,i)=>({id:"x"+i+":"+t, t, spec:true, opt:true}));
+  return [EV_DEGREE,EV_LICENSE,EV_CERT,EV_TRAIN,...spec,EV_OTHER];
+}
+function renderEv(){
+  const box=$("ev"); const list=evList();
+  $("md24").hidden = !(selectedItem()?.it.md24);
+  if(!list.length){ box.innerHTML='<p class="empty-note">เลือกลักษณะงานในขั้นที่ 3 ก่อน แล้วรายการหลักฐานจะแสดงที่นี่</p>'; update(); return; }
+  const ids=new Set(list.map(e=>e.id)); evChecked=new Set([...evChecked].filter(x=>ids.has(x)));
+  box.innerHTML = list.map((e,i)=>`<label><input type="checkbox" value="${esc(e.id)}" ${evChecked.has(e.id)?"checked":""}><span class="evt">${i+1}. ${esc(e.t)}${e.input?`<input type="text" class="evin" id="ev_${e.id}" data-ev="${e.id}" placeholder="${esc(e.input)}…" value="${esc(evText[e.id])}">`:""}</span><span class="tag">${e.opt?"ถ้ามี":"หลัก"}</span></label>`).join("");
+  update();
+}
+function md24Check(){
+  const s=$("md24start").value; if(!s) return {ok:false, msg:"ยังไม่ระบุวันเริ่มปฏิบัติงานใน รพช."};
+  const d=parseD(s); const due=new Date(d.getFullYear()+4,d.getMonth(),d.getDate()+1);
+  const iso=`${due.getFullYear()}-${String(due.getMonth()+1).padStart(2,"0")}-${String(due.getDate()).padStart(2,"0")}`;
+  const ok = today()>=due;
+  return {ok, due:iso, msg: ok? `ครบมากกว่า 4 ปีแล้ว (ตั้งแต่ ${fmtD(iso)})` : `ยังไม่ครบ 4 ปี จะครบเงื่อนไขวันที่ ${fmtD(iso)}`};
+}
+
+function evaluate(){
+  const s=selectedItem(); const emp=$("emp").value; const p=POSMAP[posSel.value];
+  const bad=[], warn=[];
+  if(emp!=="gov") bad.push(`${EMP[emp]} ไม่มีสิทธิ พ.ต.ส. (เป็นสิทธิของข้าราชการพลเรือนตามระเบียบ ก.พ.)`);
+  if(p && !p.groups.length) bad.push("ตำแหน่งไม่อยู่ในบัญชีท้ายประกาศ ก.พ.");
+  if(!s){ return {status: bad.length?"no":"incomplete", bad, warn, s:null}; }
+  if(s.it.md24){ const m=md24Check(); if(!m.ok) (m.due? bad: warn).push(m.msg); }
+  if(!$("name").value.trim()) warn.push("ยังไม่ระบุชื่อ-สกุล");
+  if(!$("startDate").value) warn.push("ยังไม่ระบุวันที่เริ่มปฏิบัติงาน (12)");
+  const ls=licState($("licExp").value);
+  if(ls==="none") warn.push("ยังไม่ระบุวันหมดอายุใบอนุญาตประกอบวิชาชีพ");
+  if(ls==="expired") bad.push("ใบอนุญาตประกอบวิชาชีพหมดอายุแล้ว");
+  if(ls==="soon") warn.push(`ใบอนุญาตจะหมดอายุใน ${daysTo($("licExp").value)} วัน ให้แจ้งต่ออายุ`);
+  const missing = evList().filter(e=>!e.opt && !evChecked.has(e.id)).map(e=>"ขาด: "+e.t);
+  let status;
+  if(bad.length) status="no";
+  else if(missing.length || warn.some(w=>w.startsWith("ยังไม่"))) status="pending";
+  else status="ok";
+  return {status, bad, warn, missing, s};
+}
+
+const STATUS = {ok:["มีสิทธิ หลักฐานครบ","p-ok"], pending:["รอหลักฐาน","p-warn"], no:["ไม่มีสิทธิ","p-bad"], incomplete:["ยังไม่ครบข้อมูล","p-mute"]};
+let lastEval=null;
+function update(){
+  const r=evaluate(); lastEval=r;
+  const [txt,cls]=STATUS[r.status];
+  const pill=$("statusPill"); pill.textContent=txt; pill.className="pill "+cls;
+  const s=r.s, p=POSMAP[posSel.value];
+  $("rateOut").textContent = s && r.status!=="no" ? baht(s.g.rate) : (r.status==="no"?"0":"–");
+  $("oPos").textContent = p? p.short : "–";
+  $("oGroup").textContent = s? `${p.allied?"สหวิชาชีพ":"กลุ่มที่ "+s.g.g} · ข้อ ${s.it.no}` : "–";
+  $("oCode").textContent = s? s.it.c : "–";
+  const ls=licState($("licExp").value);
+  $("oLic").innerHTML = ls==="none"?"–": `${fmtD($("licExp").value)} <span class="pill ${ls==="ok"?"p-ok":ls==="soon"?"p-warn":"p-bad"}">${ls==="ok"?"ใช้ได้":ls==="soon"?"ใกล้หมด":"หมดอายุ"}</span>`;
+  const lv=$("levelOut");
+  if(s){
+    const l2 = (p.l2||[]).includes(s.g.g);
+    lv.hidden=false;
+    lv.innerHTML = l2? "<strong>ต้องแนบหลักฐาน</strong> ตามกลุ่มและข้อที่ขอ (แนวทาง 2569 ข้อ 2) เช่น ปริญญาบัตร หลักฐานการอบรม คำสั่งมอบหมาย"
+                     : "<strong>HR ตรวจคุณสมบัติตามลำดับ</strong> แล้วเสนออนุมัติตามแบบตรวจสอบ";
+  } else lv.hidden=true;
+  const io=$("issuesOut");
+  const lines=[...r.bad, ...(r.missing||[]), ...r.warn];
+  if(r.status==="incomplete" && !lines.length){ io.hidden=true; }
+  else {
+    io.hidden=false;
+    io.className="issues "+(r.status==="no"?"bad":r.status==="ok"?"ok":"warn");
+    io.innerHTML = r.status==="ok" && !lines.length ? "คุณสมบัติและหลักฐานครบตามหลักเกณฑ์ เสนอ หน.การเงิน และ ผอ. ได้"
+      : (r.status==="ok"?"ครบตามหลักเกณฑ์ มีข้อสังเกต":"รายการที่ต้องดำเนินการ") + "<ul>"+lines.map(l=>`<li>${esc(l)}</li>`).join("")+"</ul>";
+  }
+  $("formText").textContent = formText(r);
+  $("saveBtn").disabled = !(s || r.status==="no") || !$("name").value.trim();
+  $("saveBtn").textContent = editingId? "บันทึกการแก้ไข" : "บันทึกลงทะเบียน";
+  $("docBtn").disabled = !(s && $("name").value.trim());
+  const md=$("md24info"); if(!$("md24").hidden) md.textContent = md24Check().msg;
+}
+function formText(r){
+  const s=r.s, p=POSMAP[posSel.value];
+  const ev = evList().filter(e=>evChecked.has(e.id)).map((e,i)=>`   ${i+1}) ${evLabel(e)}`).join("\n") || "   –";
+  return [
+    `(1) กรณี: ${CASES[$("caseType").value]}`,
+    `(2) เรียน: ${$("toWhom").value}`,
+    `(3) ข้าพเจ้า: ${$("name").value || "…"}`,
+    `(4) ข้าราชการผู้ดำรงตำแหน่ง: ${$("posTitle").value || "…"}`,
+    `(5.1) ${orgText(org(1))}`,
+    `(5.2) จ.18: ${$("sameJ18").checked ? "หน่วยงานเดียวกับ (5.1)" : orgText(org(2))}`,
+    `(6) ปฏิบัติหน้าที่หลักของตำแหน่ง: ${p? p.short : "…"}`,
+    `(7) ด้าน: ${getSides().join(", ") || "…"}`,
+    `(8) ได้รับมอบหมายให้ปฏิบัติงาน: ${s? s.it.t : "…"}`,
+    `(9) กลุ่มที่: ${s? (p.allied?"สหวิชาชีพ (กลุ่มที่ 1)":s.g.g) : "…"}    (10) ข้อ: ${s? s.it.no : "…"}`,
+    `(11) อัตราเดือนละ: ${s? baht(s.g.rate)+" บาท" : "…"}`,
+    `(12) ตั้งแต่วันที่: ${fmtD($("startDate").value)}`,
+    `(13) เอกสารหลักฐานที่แนบ:\n${ev}`
+  ].join("\n");
+}
+
+// ---------- Thai (พ.ศ.) date fields ----------
+// visible text field takes วว/ดด/ปปปป in พ.ศ.; the hidden field keeps ISO for the rest of the program
+function parseTh(txt){
+  const m=String(txt).trim().match(/^(\d{1,2})[\/.\-\s](\d{1,2})[\/.\-\s](\d{2}|\d{4})$/);
+  if(!m) return null;
+  let d=+m[1], mo=+m[2], y=+m[3];
+  if(y<100) y+=2500;
+  if(y<2400) return null;
+  const g=y-543, dt=new Date(g,mo-1,d);
+  if(dt.getFullYear()!==g || dt.getMonth()!==mo-1 || dt.getDate()!==d) return null;
+  return `${g}-${String(mo).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+}
+function isoToTh(iso){ if(iso==="life") return ""; const d=parseD(iso); return d? `${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()+543}` : ""; }
+function dateHint(id){
+  const t=$(id+"_th").value.trim(), h=$(id+"_hint");
+  if(!t){ h.textContent=""; return; }
+  h.textContent = $(id).value ? fmtD($(id).value) : "รูปแบบวันที่ไม่ถูกต้อง ใช้ วว/ดด/ปปปป (พ.ศ.)";
+  h.style.color = $(id).value ? "" : "var(--bad)";
+}
+function setDate(id, iso){ $(id).value=iso||""; $(id+"_th").value=isoToTh(iso); dateHint(id);
+  if(id==="licExp"){ const life=iso==="life"; $("licLife").checked=life; $("licExp_th").disabled=life; } }
+$("licLife").addEventListener("change", e=>{
+  const life=e.target.checked; $("licExp_th").disabled=life; $("licExp_th").value="";
+  $("licExp").value = life? "life" : ""; dateHint("licExp"); update();
+});
+document.querySelectorAll("input.thdate").forEach(el=>{
+  const id=el.dataset.for;
+  el.addEventListener("input", ()=>{ $(id).value = parseTh(el.value) || ""; dateHint(id); });
+  el.addEventListener("blur", ()=>{ if($(id).value) el.value=isoToTh($(id).value); });
+});
+
+// ---------- (7) sides, multi-select ----------
+const getSides = () => [...document.querySelectorAll('input[name="side"]:checked')].map(x=>x.value);
+function setSides(arr){ const set=new Set(arr||[]); document.querySelectorAll('input[name="side"]').forEach(x=>x.checked=set.has(x.value)); }
+
+// ---------- org (5.1 / 5.2) ----------
+const val = id => $(id).value.trim();
+function org(n){
+  const type = (document.querySelector(`input[name="o${n}"]:checked`)||{}).value || "r";
+  return {type, unit: val(n===1?"unit":"o2Unit"), hosp: val(`o${n}Hosp`), prov: val(`o${n}Prov`), grp: val(`o${n}Grp`), div: val(`o${n}Div`)};
+}
+const j18 = () => $("sameJ18").checked ? org(1) : org(2);
+const isOurs = o => o.type==="r" && /สันป่าตอง/.test(o.hosp);
+const orgText = o => o.type==="c"
+  ? `ส่วนกลาง ${o.grp||"…"} ${o.div||"…"}`
+  : `ส่วนภูมิภาค ${o.unit||"…"} ${o.hosp||"…"} สำนักงานสาธารณสุขจังหวัด${o.prov||"…"}`;
+const approver = () => { const o=j18(); return o.type==="c" ? "ปลัดกระทรวงสาธารณสุข" : `นายแพทย์สาธารณสุขจังหวัด${o.prov||DOTS(15)}`; };
+function syncOrg(){
+  [1,2].forEach(n=>{ const c=org(n).type==="c"; $(`o${n}r`).hidden=c; $(`o${n}c`).hidden=!c; });
+  $("j18box").hidden = $("sameJ18").checked;
+}
+function setOrg(n, o){
+  if(!o) return;
+  const r=document.querySelector(`input[name="o${n}"][value="${o.type||"r"}"]`); if(r) r.checked=true;
+  $(n===1?"unit":"o2Unit").value=o.unit||""; $(`o${n}Hosp`).value=o.hosp||""; $(`o${n}Prov`).value=o.prov||"";
+  $(`o${n}Grp`).value=o.grp||""; $(`o${n}Div`).value=o.div||"";
+}
+
+// ---------- events ----------
+posSel.addEventListener("change", ()=>{ evChecked.clear(); renderCrit(); });
+$("crit").addEventListener("change", e=>{ if(e.target.name==="crit"){ const [gi,ii]=e.target.value.split("-").map(Number); current={gi,ii}; renderEv(); }});
+$("ev").addEventListener("input", e=>{ const k=e.target.dataset.ev; if(!k) return;
+  e.stopPropagation(); evText[k]=e.target.value;
+  const c=e.target.closest("label").querySelector("input[type=checkbox]");
+  if(e.target.value.trim() && !c.checked){ c.checked=true; evChecked.add(k); }
+  update(); });
+$("ev").addEventListener("click", e=>{ if(e.target.dataset.ev) e.preventDefault(); });
+$("ev").addEventListener("change", e=>{ if(e.target.type==="checkbox"){ e.target.checked? evChecked.add(e.target.value): evChecked.delete(e.target.value); update(); }});
+$("f").addEventListener("input", e=>{ if(e.target.id!=="pos"){ syncOrg(); update(); } });
+$("f").addEventListener("change", e=>{ if(e.target.name==="o1"||e.target.name==="o2"||e.target.id==="sameJ18"){ syncOrg(); update(); } });
+$("f").addEventListener("submit", e=>e.preventDefault());
+
+function resetForm(){
+  editingId=null; $("f").reset(); ["startDate","licExp","md24start"].forEach(id=>setDate(id,"")); syncOrg(); posSel.value=""; evChecked.clear(); evText={cert:"",train:"",other:""}; renderCrit();
+  $("exampleBar").hidden=true; $("toast").textContent="";
+}
+$("clearBtn").addEventListener("click", resetForm);
+$("newBtn").addEventListener("click", resetForm);
+
+async function copyText(txt, toastEl, okMsg){
+  try{ await navigator.clipboard.writeText(txt); toastEl.textContent=okMsg; }
+  catch(_){ const ta=document.createElement("textarea"); ta.value=txt; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand("copy"); toastEl.textContent=okMsg; }catch(__){ toastEl.textContent="คัดลอกไม่ได้ ให้เลือกข้อความแล้วกด Ctrl+C"; } ta.remove(); }
+  setTimeout(()=>toastEl.textContent="",2500);
+}
+$("copyFt").addEventListener("click", ()=>copyText($("formText").textContent,$("toast"),"คัดลอกแล้ว"));
+
+// ---------- document ----------
+const HR_SIGN = {name:"นางสาวนภัสกร สุริยา", pos:"เจ้าพนักงานธุรการชำนาญงาน", role:"หัวหน้ากลุ่มงานทรัพยากรบุคคล"};
+const DIR_SIGN = {name:"นายทวิช แก้วประเสริฐ", pos:"ผู้อำนวยการโรงพยาบาลสันป่าตอง"};
+const DOTS = n => ".".repeat(n);
+const cb = on => on ? "☑" : "☐";
+// block model shared by the preview and the .docx writer. Text uses **bold** markup.
+const B = (text, o) => Object.assign({t:"p", text}, o||{});
+const T = (left, right, lw) => ({t:"tbl", cols:[left,right], w:[lw||45, 100-(lw||45)]});
+const PAGE = {t:"br"};
+const bold = x => "**" + String(x).replace(/\*|_{2,}/g,"") + "**";
+function sig(name, pos, role, under, gap, balance){
+  const c = {align:"center"};
+  // balance: pad the right of the ลงชื่อ line so the dotted line sits on the centre axis of the name and position
+  return [B(`ลงชื่อ ${DOTS(35)}${balance? " ~~ลงชื่อ~~" : ""}`, gap? {...c, before:gap} : c), B(`( ${name||DOTS(35)} )`,c)]
+    .concat(pos!==null ? [B(`ตำแหน่ง ${pos||DOTS(35)}${balance? " ~~ตำแหน่ง~~" : ""}`,c)] : [])
+    .concat(under ? [B(under,c)] : [])
+    .concat(role ? [B(`(${role})`,c)] : [])
+    .concat([B(`วันที่ ${DOTS(32)}`,c)]);
+}
+function docModel(){
+  const r=lastEval, s=r.s, p=POSMAP[posSel.value];
+  const v = (x,n) => x? bold(x) : DOTS(n||30);
+  const ct=$("caseType").value, sides=getSides(), unit=$("unit").value.trim();
+  const name=$("name").value.trim(), posTitle=$("posTitle").value.trim();
+  const mainPos = p.allied? "allied" : p.k;
+  const evs = evList().filter(e=>evChecked.has(e.id)).map(e=> e.id==="license" && $("licExp").value
+      ? `${evLabel(e)} (${$("licExp").value==="life" ? "ตลอดชีพ" : "หมดอายุ "+fmtD($("licExp").value)})` : evLabel(e));
+  const o1=org(1), oJ=j18(), same=$("sameJ18").checked;
+  const unitBlock = o => { const c=o.type==="c"; return [
+    B(`${cb(c)} ส่วนกลาง กลุ่มงานหรือกลุ่ม ${c? v(o.grp,15) : DOTS(15)} กองหรือสำนักหรือสำนักงานเขตสุขภาพ ${c? v(o.div,15) : DOTS(15)}`,{ind:.6}),
+    B(`${cb(!c)} ส่วนภูมิภาค กลุ่มงานหรือแผนก ${!c? v(o.unit,30) : DOTS(20)} ${!c && o.hosp? bold(o.hosp) : "โรงพยาบาลหรือสำนักงานสาธารณสุขอำเภอ "+DOTS(15)} สำนักงานสาธารณสุขจังหวัด${!c && o.prov? bold(o.prov) : DOTS(15)}`,{ind:.6})
+  ]; };
+  const workUnit = o1.type==="c" ? [o1.grp,o1.div].filter(Boolean).join(" ") : unit;
+  // HR of Sanpatong ticks the result in whichever section belongs to this hospital
+  const tick151 = !same && isOurs(o1) && !isOurs(oJ);
+  const ok = r.status==="ok";
+  const why = [...r.bad, ...(r.missing||[]).map(m=>m.replace(/^ขาด: /,"ขาด"))].join(" / ") || "หลักฐานไม่ครบ";
+  const res152 = ok
+    ? [B(`(${cb(true)}) ครบถ้วน ตั้งแต่วันที่ ${bold(fmtD($("startDate").value))} ถึง ${DOTS(25)}`,{ind:1}),
+       B(`(${cb(false)}) ไม่ครบถ้วน เพราะ ${DOTS(60)}`,{ind:1})]
+    : [B(`(${cb(false)}) ครบถ้วน ตั้งแต่วันที่ ${DOTS(25)} ถึง ${DOTS(25)}`,{ind:1}),
+       B(`(${cb(true)}) ไม่ครบถ้วน เพราะ ${bold(why)}`,{ind:1})];
+  const blankRes = [B(`(    ) ครบถ้วน ตั้งแต่วันที่ ${DOTS(25)} ถึง ${DOTS(25)}`,{ind:1}), B(`(    ) ไม่ครบถ้วน เพราะ ${DOTS(60)}`,{ind:1})];
+  const right = blocks => T([], blocks, 45);
+  return [
+    B(bold("แบบตรวจสอบข้อมูลสิทธิการรับเงินเพิ่มสำหรับตำแหน่งที่มีเหตุพิเศษ"),{align:"center"}),
+    B(bold("ของผู้ปฏิบัติงานด้านการสาธารณสุข (พ.ต.ส.) พ.ศ. 2569"),{align:"center",after:8}),
+    B(`${cb(ct==="1")} กรณีบรรจุใหม่ หรือตรวจสอบสิทธิครั้งแรก`),
+    B(`${cb(ct==="2")} กรณีแก้ไขข้อมูลสิทธิโดยไม่เปลี่ยนอัตราเงิน พ.ต.ส.`),
+    B(`${cb(ct==="3")} กรณีแก้ไขข้อมูลสิทธิโดยเปลี่ยนอัตราเงิน พ.ต.ส.`),
+    B(`${cb(ct==="4")} กรณีขอรับเงิน พ.ต.ส. รายเดือนปกติ`,{after:6}),
+    B(`**เรียน  ${$("toWhom").value}**`,{after:6}),
+    B(`ข้าพเจ้า ${v(name,50)}`,{first:2.5}),
+    B(`ข้าราชการผู้ดำรงตำแหน่ง ${v(posTitle,50)}`),
+    B(`ปฏิบัติงานในราชการ ส่วนราชการที่ผู้มีสิทธิปฏิบัติราชการ/ช่วยราชการ`),
+    ...unitBlock(o1),
+    B(`ส่วนราชการที่ผู้มีสิทธิมีบัญชีถือจ่ายเงินเดือน (จ.18)`),
+    ...unitBlock(oJ),
+    B(`ปฏิบัติหน้าที่หลักของตำแหน่ง ${cb(mainPos==="md")} นายแพทย์ ${cb(mainPos==="dent")} ทันตแพทย์ ${cb(mainPos==="pharm")} เภสัชกร ${cb(mainPos==="nurse")} พยาบาลวิชาชีพ`),
+    B(`${cb(mainPos==="allied")} สหวิชาชีพ ${mainPos==="allied"? v(p.short) : DOTS(40)}`,{ind:.6}),
+    // hanging layout: label, then two rows of boxes that start at the same column
+    B(["ด้านการปฏิบัติการ","ด้านการวางแผน"].map(x=>`${cb(sides.includes(x))} ${x}`).join("   ") + "\n" +
+      ["ด้านการประสานงาน","ด้านการบริการ"].map(x=>`${cb(sides.includes(x))} ${x}`).join("   "),
+      {hang:5.8, label:"ปฏิบัติงานตามมาตรฐานกำหนดตำแหน่งใน"}),
+    B(`ได้รับมอบหมายให้ปฏิบัติงาน ${v(s.it.t + (workUnit? " ("+workUnit+")" : ""))}`),
+    B(`ซึ่งมีสิทธิได้รับเงิน พ.ต.ส. ในกลุ่มที่  ${cb(s.g.g===1)} กลุ่มที่ 1  ${cb(s.g.g===2)} กลุ่มที่ 2  ${cb(s.g.g===3)} กลุ่มที่ 3   ข้อ ${bold(s.it.no)}`),
+    B(`ในอัตราเดือนละ ${bold(baht(s.g.rate))} บาท ตั้งแต่วันที่ ${$("startDate").value? bold(fmtD($("startDate").value)) : DOTS(30)}`),
+    B(`ข้าพเจ้าได้แนบเอกสารหลักฐานประกอบการรับเงิน พ.ต.ส. ดังนี้`),
+    ...(evs.length? evs : [DOTS(80)]).map((t,i)=>B(`${i+1}. ${t}`,{ind:1})),
+    B(`**คำเตือน :** กรณีเปลี่ยนแปลงการปฏิบัติงาน เปลี่ยนแปลงตำแหน่ง หรือเปลี่ยนแปลงหน่วยงานที่ปฏิบัติงาน ผู้มีสิทธิได้รับเงิน พ.ต.ส. **มีหน้าที่แจ้ง**แก่เจ้าหน้าที่งานบริหารทรัพยากรบุคคลของส่วนราชการ/หัวหน้างานบริหารทั่วไป (ในกรณีที่ส่วนราชการไม่มีเจ้าหน้าที่งานบริหารทรัพยากรบุคคล) ที่ผู้มีสิทธิปฏิบัติราชการ/ช่วยราชการ และส่วนราชการที่ผู้มีสิทธิมีบัญชีถือจ่ายเงินเดือน (จ.18) ตามลำดับ เพื่อแก้ไขข้อมูลสิทธิการรับเงิน พ.ต.ส. ให้ถูกต้องและเป็นปัจจุบันตลอดเวลาที่รับเงิน พ.ต.ส. และหากผู้มีสิทธิคนใด แจ้งข้อมูลสิทธิการรับเงิน พ.ต.ส. เป็นเท็จ หรือละเว้นไม่แจ้งแก้ไขข้อมูลสิทธิของตนให้ถูกต้อง โดยเจตนาให้เกิดความเสียหายแก่หน่วยงานของรัฐ __**อาจมีความผิดตามประมวลกฎหมายอาญา มาตรา 137 หรือมาตรา 267 และอาจถูกดำเนินการทางวินัยฐานทุจริตเงิน พ.ต.ส.\u00A0ได้**__`,{box:true,size:14,first:.5,align:"just",before:8,after:8}),
+    right(sig(name, posTitle, "", "", 24)),
+    PAGE,
+    B(bold("ผลการตรวจสอบคุณสมบัติตามหลักเกณฑ์ที่กำหนด")),
+    B(`ส่วนราชการที่ผู้มีสิทธิปฏิบัติราชการ/ช่วยราชการ`),
+    ...(same
+      ? [B(`– ส่วนราชการเดียวกับส่วนราชการที่มีบัญชีถือจ่ายเงินเดือน (จ.18) ลงนามในส่วน จ.18 –`,{ind:1,after:8})]
+      : [...(tick151? res152 : blankRes), right(tick151? sig(HR_SIGN.name, HR_SIGN.pos, HR_SIGN.role, "", 24, true) : sig("", "", "กลุ่มงานทรัพยากรบุคคล", "", 24, true))]),
+    B(`ส่วนราชการที่ผู้มีสิทธิมีบัญชีถือจ่ายเงินเดือน (จ.18)`),
+    ...(tick151 || !isOurs(oJ) && !same ? blankRes : res152),
+    right(isOurs(oJ)? sig(HR_SIGN.name, HR_SIGN.pos, HR_SIGN.role, "", 24, true) : sig("", "", "กลุ่มงานทรัพยากรบุคคล", "", 24, true)),
+    B(bold("ผลการตรวจสอบหลักฐานการเบิกจ่ายตามคุณสมบัติในหลักเกณฑ์ที่กำหนด"),{before:8}),
+    ...blankRes,
+    right(sig("นางสาวณัฐชญ์ภรณ์  กันทิยะ", "นักวิชาการเงินและบัญชีปฏิบัติการ", "หัวหน้ากลุ่มงานการเงิน", "", 24, true)),
+    T([B("(    ) เห็นชอบ    (    ) ไม่เห็นชอบ",{align:"center",before:8}), B(`เหตุผล ${DOTS(40)}`,{align:"center",before:4}), B(DOTS(52),{align:"center",before:4,after:6}), ...(isOurs(oJ)? sig(DIR_SIGN.name, DIR_SIGN.pos, "หัวหน้าหน่วยงาน", "", 24) : sig("", "", "หัวหน้าหน่วยงาน", "", 24))],
+      [B("(    ) อนุมัติ    (    ) ไม่อนุมัติ",{align:"center",before:8}), B(`เหตุผล ${DOTS(40)}`,{align:"center",before:4}), B(DOTS(52),{align:"center",before:4,after:6}), ...sig(DIR_SIGN.name, DIR_SIGN.pos, "ผู้มีอำนาจอนุมัติ", "ปฏิบัติราชการแทนปลัดกระทรวงสาธารณสุข", 24)], 50),
+    T([B(`ผู้มีสิทธิได้รับเงิน พ.ต.ส. รับทราบผลการพิจารณาแล้ว`,{align:"center",before:10}), ...sig(name, posTitle, "", "", 24)], [], 50),
+    B(`หมายเหตุ : ให้ใส่เครื่องหมาย / ในวงเล็บ (    )`,{before:8})
+  ];
+}
+// **bold**, __underline__, ~~hidden~~ (keeps its width but prints nothing; used to balance a line)
+const runs = text => { const out=[]; let b=false,u=false,h=false;
+  String(text).split(/(\*\*|__|~~)/).forEach(x=>{ if(x==="**") b=!b; else if(x==="__") u=!u; else if(x==="~~") h=!h; else if(x) out.push({x,b,u,h}); });
+  return out; };
+// ---- preview (HTML)
+// drawn check boxes for the PDF, so no font or emoji renders them in colour
+const BOX_ON = '<span style="display:inline-block;position:relative;width:.75em;height:.75em;border:1px solid #000;vertical-align:-.05em;margin:0 .1em;box-sizing:border-box"><span style="position:absolute;left:.22em;top:.02em;width:.22em;height:.45em;border:solid #000;border-width:0 .12em .12em 0;transform:rotate(45deg)"></span></span>';
+const BOX_OFF = '<span style="display:inline-block;width:.75em;height:.75em;border:1px solid #000;vertical-align:-.05em;margin:0 .1em;box-sizing:border-box"></span>';
+function toHTML(blocks, drawBoxes){
+  return blocks.map(bk=>{
+    if(bk.t==="br") return `<div class="pg"></div>`;
+    if(bk.t==="tbl") return `<table style="width:100%;min-width:0;border-collapse:collapse;table-layout:fixed"><tr>${bk.cols.map((c,i)=>`<td style="width:${bk.w[i]}%;vertical-align:top;padding:0">${toHTML(c, drawBoxes)}</td>`).join("")}</tr></table>`;
+    if(bk.hang){
+      const body = runs(bk.text).map(r=>{ let h=esc(r.x); if(drawBoxes) h=h.replace(/☑/g,BOX_ON).replace(/☐/g,BOX_OFF); if(r.b) h=`<b>${h}</b>`; return h; }).join("");
+      return `<div style="display:flex;margin:${bk.before||0}pt 0 ${bk.after||0}pt 0"><span style="flex:none;width:${bk.hang}cm">${esc(bk.label)}</span><span style="white-space:pre-wrap;min-width:0">${body}</span></div>`;
+    }
+    const box = bk.box? "border:1px solid #000;background:#f2f2f2;padding:5px 8px;" : "";
+    const size = bk.size? `font-size:${(bk.size/16).toFixed(3)}em;` : "";
+    return `<p style="margin:${bk.before||0}pt 0 ${bk.after||0}pt ${bk.ind||0}cm;text-indent:${bk.first||0}cm;text-align:${bk.align==="both"||bk.align==="just"?"justify":bk.align||"left"};white-space:pre-wrap;${box}${size}">${runs(bk.text).map(r=>{ let h=esc(r.x); if(drawBoxes) h=h.replace(/☑/g,BOX_ON).replace(/☐/g,BOX_OFF); if(r.b) h=`<b>${h}</b>`; if(r.u) h=`<u>${h}</u>`; if(r.h) h=`<span style="visibility:hidden">${h}</span>`; return h; }).join("")}</p>`;
+  }).join("");
+}
+// ---- Word (.docx, WordprocessingML)
+const TW = 567; // twips per cm
+const TEXT_W = 11906 - 1418 - 851;
+const xesc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function toDocxBody(blocks){
+  return blocks.map(bk=>{
+    if(bk.t==="br") return `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`;
+    if(bk.t==="tbl"){
+      const ws = bk.w.map(w=>Math.round(TEXT_W*w/100));
+      return `<w:tbl><w:tblPr><w:tblW w:w="${TEXT_W}" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>`+
+        ["top","left","bottom","right","insideH","insideV"].map(e=>`<w:${e} w:val="nil"/>`).join("")+
+        `</w:tblBorders><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${ws.map(w=>`<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid><w:tr>`+
+        bk.cols.map((c,i)=>`<w:tc><w:tcPr><w:tcW w:w="${ws[i]}" w:type="dxa"/></w:tcPr>${c.length? toDocxBody(c) : "<w:p/>"}</w:tc>`).join("")+`</w:tr></w:tbl>`;
+    }
+    const jc = {center:"center",right:"right",both:"thaiDistribute",just:"both"}[bk.align] || "left";
+    const bdr = bk.box? `<w:pBdr>${["top","left","bottom","right"].map(e=>`<w:${e} w:val="single" w:sz="6" w:space="4" w:color="000000"/>`).join("")}</w:pBdr><w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/>` : "";
+    const sz = bk.size? `<w:sz w:val="${bk.size*2}"/><w:szCs w:val="${bk.size*2}"/>` : "";
+    return `<w:p><w:pPr>${bdr}<w:spacing w:before="${(bk.before||0)*20}" w:after="${(bk.after||0)*20}" w:line="240" w:lineRule="auto"/>`+
+      `<w:ind w:left="${Math.round((bk.ind||0)*TW)}" w:firstLine="${Math.round((bk.first||0)*TW)}"/><w:jc w:val="${jc}"/></w:pPr>`+
+      // hanging rows: repeat the label in white on the next line so its boxes line up whatever the font width
+      (bk.hang ? `<w:r><w:t xml:space="preserve">${xesc(bk.label)}  </w:t></w:r>` : "")+
+      runs(bk.text).map(r=>{ const pr=(r.b?"<w:b/><w:bCs/>":"")+(r.u?'<w:u w:val="single"/>':"")+(r.h?'<w:color w:val="FFFFFF"/>':"")+sz;
+        // check boxes as Wingdings 2 symbols so Word prints them black, never as colour emoji
+        return r.x.split(/([☑☐\n])/).filter(Boolean).map(x=> x==="\n" ? `<w:r><w:br/></w:r>` + (bk.hang ? `<w:r><w:rPr><w:color w:val="FFFFFF"/></w:rPr><w:t xml:space="preserve">${xesc(bk.label)}  </w:t></w:r>` : "") : x==="☑"||x==="☐"
+          ? `<w:r><w:rPr>${sz}</w:rPr><w:sym w:font="Wingdings 2" w:char="${x==="☑"?"F052":"F0A3"}"/></w:r>`
+          : `<w:r>${pr?`<w:rPr>${pr}</w:rPr>`:""}<w:t xml:space="preserve">${xesc(x)}</w:t></w:r>`).join(""); }).join("")+`</w:p>`;
+  }).join("");
+}
+async function buildDocx(blocks){
+  const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  const font = "TH SarabunIT๙";
+  const zip = new JSZip();
+  zip.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`);
+  zip.file("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
+  zip.file("word/_rels/document.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
+  zip.file("word/styles.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:eastAsia="${font}" w:cs="${font}"/><w:sz w:val="32"/><w:szCs w:val="32"/><w:lang w:val="th-TH" w:eastAsia="en-US" w:bidi="th-TH"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style></w:styles>`);
+  zip.file("word/document.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${W}><w:body>${toDocxBody(blocks)}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="567" w:right="851" w:bottom="851" w:left="1418" w:header="284" w:footer="709" w:gutter="0"/></w:sectPr></w:body></w:document>`);
+  return zip.generateAsync({type:"blob", mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+}
+function openDoc(){
+  $("docPaper").innerHTML = toHTML(docModel());
+  $("docView").hidden=false; document.body.style.overflow="hidden"; $("closeDoc").focus();
+  $("toast3").textContent=""; $("dlDoc").hidden=false; $("dlPdf").hidden=false; $("permBtn").hidden=true;
+}
+// downloads may be missing for a shared viewer: ask for the permission, else report why
+async function ensureDownloads(){
+  if(downloads) return "ok";
+  if(!window.claude) return "unavailable";
+  let st="unavailable";
+  try{
+    const perm = await window.claude.use("permissions");
+    if(perm){
+      st = await perm.state("downloads");
+      if(st==="prompt") st = (await perm.request(["downloads"]))["downloads"] || st;
+    }
+  }catch(_){}
+  try{ downloads = await window.claude.use("downloads"); }catch(_){}
+  return downloads ? "ok" : st;
+}
+$("permBtn").addEventListener("click", async ()=>{
+  try{ const perm=await window.claude.use("permissions"); await perm.manage(); }
+  catch(_){ $("toast3").textContent="เปิดหน้าตั้งค่าไม่ได้ ให้เปิดเมนู Permissions ของหน้านี้แล้วอนุญาตการดาวน์โหลด"; return; }
+  if(await ensureDownloads()==="ok"){ $("permBtn").hidden=true; $("toast3").textContent="ดาวน์โหลดได้แล้ว กดปุ่มดาวน์โหลดอีกครั้ง"; }
+});
+// last resort when this view cannot save files: show the pages as images the viewer can save by hand
+async function showAsImages(){
+  const canvases = await pageCanvases(docModel());
+  $("docPaper").innerHTML = `<p style="margin:0 0 10px;font-family:var(--f-body);color:#7a4b00">หน้าจอนี้ดาวน์โหลดไฟล์ไม่ได้ จึงแสดงเอกสารเป็นภาพแทน กดค้าง (มือถือ) หรือคลิกขวา (คอมพิวเตอร์) ที่ภาพแล้วเลือกบันทึกรูปภาพ</p>` +
+    canvases.map(c=>`<img alt="แบบตรวจสอบสิทธิ" src="${c.toDataURL("image/png")}" style="width:100%;border:1px solid #ccc;margin-bottom:12px">`).join("");
+}
+async function noDownload(st){
+  const t=$("toast3");
+  if(st==="denied"){ t.textContent="การดาวน์โหลดถูกปิดไว้สำหรับหน้านี้ กด \"เปิดสิทธิ์ดาวน์โหลด\""; $("permBtn").hidden=false; return; }
+  if(window.html2canvas){ t.textContent=""; await showAsImages(); }
+  else t.textContent="หน้าจอนี้ดาวน์โหลดไฟล์ไม่ได้ ให้เปิดลิงก์ใน claude.ai ผ่านเว็บเบราว์เซอร์ (Chrome/Edge) แล้วลองใหม่";
+}
+// ---- PDF: each A4 page is laid out off-screen, drawn to canvas, placed in jsPDF
+async function pageCanvases(blocks){
+  const pages=[[]]; blocks.forEach(b=> b.t==="br" ? pages.push([]) : pages[pages.length-1].push(b));
+  await document.fonts.ready;
+  const out=[];
+  for(let i=0;i<pages.length;i++){
+    const host=document.createElement("div");
+    host.style.cssText="position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#000;"+
+      "padding:38px 57px 57px 94px;box-sizing:border-box;font-family:'TH SarabunIT๙','Sarabun',serif;font-size:16px;line-height:1.5;overflow-wrap:anywhere";
+    host.innerHTML=toHTML(pages[i], true);
+    document.body.appendChild(host);
+    try{
+      out.push(await html2canvas(host,{scale:2,backgroundColor:"#ffffff",logging:false,width:794,windowWidth:1200,scrollX:0,scrollY:0}));
+    } finally { host.remove(); }
+  }
+  return out;
+}
+async function buildPdf(blocks){
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF({unit:"mm", format:"a4", orientation:"portrait"});
+  const canvases = await pageCanvases(blocks);
+  for(let i=0;i<canvases.length;i++){
+    const canvas=canvases[i];
+    {
+      const w=210, h=canvas.height*w/canvas.width;
+      if(i>0) pdf.addPage();
+      // shrink a page that runs past A4 so it still fits on one sheet
+      if(h<=297) pdf.addImage(canvas.toDataURL("image/jpeg",0.92),"JPEG",0,0,w,h);
+      else { const k=297/h; pdf.addImage(canvas.toDataURL("image/jpeg",0.92),"JPEG",(210-w*k)/2,0,w*k,297); }
+    }
+  }
+  return pdf.output("blob");
+}
+$("dlPdf").addEventListener("click", async ()=>{
+  const t=$("toast3"), btn=$("dlPdf");
+  if(!window.html2canvas || !window.jspdf){ t.textContent="โหลดตัวสร้าง PDF ไม่สำเร็จ ให้โหลดหน้าเว็บใหม่ หรือใช้ไฟล์ Word แทน"; return; }
+  t.textContent="กำลังสร้าง PDF…"; btn.disabled=true;
+  const st = await ensureDownloads();
+  if(st!=="ok"){ btn.disabled=false; await noDownload(st); return; }
+  try{
+    const blob = await buildPdf(docModel());
+    const fname = `แบบตรวจสอบสิทธิ พ.ต.ส. - ${$("name").value.trim().replace(/[\\/:*?"<>|()]/g,"").trim() || "ผู้ขอ"}.pdf`;
+    t.textContent="";
+    await downloads.save({filename:fname, data:blob});
+    t.textContent="ดาวน์โหลดแล้ว";
+  }catch(e){
+    if(e && ["unavailable","not_granted","capability_disabled","capability_removed"].includes(e.code)){ downloads=null; btn.disabled=false; await noDownload("unavailable"); return; }
+    t.textContent = e && e.code in DL_ERR ? DL_ERR[e.code] : "สร้าง PDF ไม่สำเร็จ" + (e && e.code? ` (${e.code})` : "");
+  }
+  btn.disabled=false;
+  setTimeout(()=>t.textContent="",4000);
+});
+function closeDoc(){ $("docView").hidden=true; document.body.style.overflow=""; $("docBtn").focus(); }
+$("docBtn").addEventListener("click", openDoc);
+$("closeDoc").addEventListener("click", closeDoc);
+document.addEventListener("keydown", e=>{ if(e.key==="Escape" && !$("docView").hidden) closeDoc(); });
+const DL_ERR = {declined:"", rate_limited:"มีหน้าต่างยืนยันค้างอยู่ ลองใหม่อีกครั้ง", rejected_extension:"ระบบไม่อนุญาตไฟล์ชนิดนี้", extension_not_enabled:"ไฟล์ชนิดนี้ใช้ไม่ได้ในหน้าจอนี้"};
+$("dlDoc").addEventListener("click", async ()=>{
+  const t=$("toast3");
+  if(!window.JSZip){ t.textContent="โหลดตัวสร้างไฟล์ Word ไม่สำเร็จ ให้โหลดหน้าเว็บใหม่"; return; }
+  t.textContent="กำลังสร้างไฟล์…";
+  const st = await ensureDownloads();
+  if(st!=="ok"){ await noDownload(st); return; }
+  try{
+    const blob = await buildDocx(docModel());
+    const fname = `แบบตรวจสอบสิทธิ พ.ต.ส. - ${$("name").value.trim().replace(/[\\/:*?"<>|()]/g,"").trim() || "ผู้ขอ"}.docx`;
+    t.textContent="";
+    await downloads.save({filename:fname, data:blob});
+    t.textContent="ดาวน์โหลดแล้ว";
+  }catch(e){
+    if(e && ["unavailable","not_granted","capability_disabled","capability_removed"].includes(e.code)){ downloads=null; await noDownload("unavailable"); return; }
+    const m = e && e.code in DL_ERR ? DL_ERR[e.code] : "ดาวน์โหลดไม่สำเร็จ" + (e && e.code? ` (${e.code})` : "");
+    t.textContent = m;
+  }
+  setTimeout(()=>t.textContent="",4000);
+});
+// ---------- store ----------
+let rows=[]; let db=null; let col=null;
+const LS="pts-registry-v1";
+function lsLoad(){ try{ return JSON.parse(localStorage.getItem(LS)||"[]"); }catch(_){ return []; } }
+function lsSave(){ try{ localStorage.setItem(LS, JSON.stringify(rows)); }catch(_){} }
+
+function buildRecord(){
+  const r=lastEval, s=r.s, p=POSMAP[posSel.value];
+  return {
+    name:$("name").value.trim(), emp:$("emp").value, caseType:$("caseType").value, toWhom:$("toWhom").value,
+    posKey:posSel.value, posShort:p?p.short:"", posTitle:$("posTitle").value.trim(), unit: org(1).type==="c" ? [org(1).grp,org(1).div].filter(Boolean).join(" ") : $("unit").value.trim(), sides:getSides(), side:getSides().join(", "),
+    org1:org(1), sameJ18:$("sameJ18").checked, org2:$("sameJ18").checked? null : org(2),
+    group: s? (p.allied?"สหวิชาชีพ":String(s.g.g)) : "", gi: current?current.gi:null, ii: current?current.ii:null,
+    itemNo: s?s.it.no:"", itemText: s?s.it.t:"", code: s?s.it.c:"", rate: s&&r.status!=="no"? s.g.rate : 0,
+    startDate:$("startDate").value, licExp:$("licExp").value, licNo:$("licNo").value.trim(), md24start:$("md24start").value,
+    evidence:[...evChecked], evText:{...evText}, status:r.status==="incomplete"?"pending":r.status,
+    issues:[...r.bad,...(r.missing||[]),...r.warn], checkedAt:new Date().toISOString()
+  };
+}
+$("saveBtn").addEventListener("click", async ()=>{
+  const rec=buildRecord(); const t=$("toast");
+  try{
+    if(col){
+      if(editingId) await col.doc(editingId).set(rec); else { const ref=await col.add(rec); editingId=ref.id; }
+    } else {
+      if(editingId){ const i=rows.findIndex(x=>x.id===editingId); if(i>=0) rows[i]={...rec,id:editingId}; }
+      else { editingId="l"+Date.now(); rows.push({...rec,id:editingId}); }
+      lsSave(); renderReg();
+    }
+    t.textContent="บันทึกแล้ว"; update();
+  }catch(e){ t.textContent = e && e.code==="permission_denied" ? "บันทึกไม่ได้ สิทธิของคุณเป็นแบบดูอย่างเดียว" : "บันทึกไม่สำเร็จ ลองอีกครั้ง"; }
+  setTimeout(()=>t.textContent="",3000);
+});
+
+function loadIntoForm(rec){
+  $("exampleBar").hidden=true;
+  editingId=rec.id; $("name").value=rec.name||""; $("emp").value=rec.emp||"gov"; $("caseType").value=rec.caseType||"1";
+  $("posTitle").value=rec.posTitle||"";
+  $("f").reset(); $("name").value=rec.name||""; $("emp").value=rec.emp||"gov"; $("caseType").value=rec.caseType||"1"; if(rec.toWhom) $("toWhom").value=rec.toWhom; $("posTitle").value=rec.posTitle||""; setSides(rec.sides || (rec.side? rec.side.split(", ") : ["ด้านการปฏิบัติการ"]));
+  if(rec.org1) setOrg(1, rec.org1); else $("unit").value=rec.unit||"";
+  $("sameJ18").checked = rec.sameJ18!==false; if(rec.org2) setOrg(2, rec.org2); syncOrg();
+  posSel.value=rec.posKey||""; evChecked=new Set(rec.evidence||[]); evText={cert:"",train:"",other:"",...(rec.evText||{})}; renderCrit();
+  if(rec.gi!=null){ current={gi:rec.gi,ii:rec.ii}; const inp=document.querySelector(`#crit input[value="${rec.gi}-${rec.ii}"]`); if(inp) inp.checked=true; }
+  $("licNo").value=rec.licNo||""; setDate("startDate",rec.startDate); setDate("licExp",rec.licExp); setDate("md24start",rec.md24start);
+  renderEv(); location.hash="#check"; window.scrollTo(0,0);
+}
+
+// ---------- registry view ----------
+const fPos=$("fPos");
+fPos.innerHTML += POS.filter(p=>p.groups.length).map(p=>`<option value="${p.k}">${esc(p.short)}</option>`).join("");
+let confirmId=null;
+function filtered(){
+  const q=$("q").value.trim().toLowerCase(), st=$("fStatus").value, pk=fPos.value;
+  return rows.filter(r=>{
+    if(pk && r.posKey!==pk) return false;
+    if(st==="lic"){ const l=licState(r.licExp); if(!(l==="soon"||l==="expired")) return false; }
+    else if(st && r.status!==st) return false;
+    if(q && ![r.name,r.posTitle,r.posShort,r.unit,r.code].join(" ").toLowerCase().includes(q)) return false;
+    return true;
+  }).sort((a,b)=>(a.name||"").localeCompare(b.name||"","th"));
+}
+function renderReg(){
+  $("regCount").textContent=rows.length;
+  const ok=rows.filter(r=>r.status==="ok");
+  $("sN").textContent=rows.length; $("sOk").textContent=ok.length; $("sPend").textContent=rows.length-ok.length;
+  $("sSum").textContent=baht(ok.reduce((a,r)=>a+(r.rate||0),0));
+  $("sLic").textContent=rows.filter(r=>["soon","expired"].includes(licState(r.licExp))).length;
+  const list=filtered();
+  $("regEmpty").hidden = rows.length>0;
+  $("tb").innerHTML = list.map(r=>{
+    const ls=licState(r.licExp); const [st,cls]=STATUS[r.status]||STATUS.pending;
+    const lic = ls==="none"?"–":`${fmtD(r.licExp)}${ls!=="ok"?` <span class="pill ${ls==="soon"?"p-warn":"p-bad"}">${ls==="soon"?"ใกล้หมด":"หมดอายุ"}</span>`:""}`;
+    const act = confirmId===r.id
+      ? `<span class="confirm">ลบรายนี้? <button class="link danger" data-del="${esc(r.id)}">ลบ</button><button class="link" data-cancel="1">ยกเลิก</button></span>`
+      : `<button class="link" data-edit="${esc(r.id)}">เปิด</button><button class="link danger" data-ask="${esc(r.id)}">ลบ</button>`;
+    return `<tr><td>${esc(r.name)}<span class="sub2">${esc(EMP[r.emp]||"")}</span></td>
+      <td>${esc(r.posTitle||r.posShort)}<span class="sub2">${esc(r.unit)}</span></td>
+      <td>${r.group?esc((r.group==="สหวิชาชีพ"?"สหวิชาชีพ":"กลุ่ม "+r.group)+" · "+r.itemNo):"–"}<span class="sub2">${esc(r.itemText||"")}</span></td>
+      <td class="mono">${esc(r.code||"–")}</td><td class="num">${r.rate?baht(r.rate):"–"}</td>
+      <td style="white-space:nowrap">${fmtD(r.startDate)}</td><td style="white-space:nowrap">${lic}</td>
+      <td><span class="pill ${cls}">${st}</span>${r.issues&&r.issues.length&&r.status!=="ok"?`<span class="sub2">${esc(r.issues[0])}${r.issues.length>1?` (+${r.issues.length-1})`:""}</span>`:""}</td>
+      <td style="white-space:nowrap">${act}</td></tr>`;
+  }).join("") || (rows.length?`<tr><td colspan="9" style="color:var(--muted)">ไม่พบรายการตามตัวกรอง</td></tr>`:"");
+}
+["q","fStatus","fPos"].forEach(id=>$(id).addEventListener("input",renderReg));
+$("tb").addEventListener("click", async e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  if(b.dataset.edit){ const r=rows.find(x=>x.id===b.dataset.edit); if(r) loadIntoForm(r); }
+  else if(b.dataset.ask){ confirmId=b.dataset.ask; renderReg(); }
+  else if(b.dataset.cancel){ confirmId=null; renderReg(); }
+  else if(b.dataset.del){
+    const id=b.dataset.del; confirmId=null;
+    try{ if(col) await col.doc(id).delete(); else { rows=rows.filter(x=>x.id!==id); lsSave(); renderReg(); } if(editingId===id) editingId=null; }
+    catch(_){ $("toast2").textContent="ลบไม่สำเร็จ"; }
+  }
+});
+const COLS=[["ชื่อ-สกุล",r=>r.name],["ประเภท",r=>EMP[r.emp]||""],["ตำแหน่ง",r=>r.posTitle||r.posShort],["หน่วยงาน",r=>r.unit],
+  ["กลุ่ม",r=>r.group],["ข้อ",r=>r.itemNo],["ลักษณะงาน",r=>r.itemText],["รหัส",r=>r.code],["อัตรา",r=>r.rate||0],
+  ["วันเริ่ม",r=>fmtD(r.startDate)],["ใบอนุญาตหมดอายุ",r=>fmtD(r.licExp)],["สถานะ",r=>(STATUS[r.status]||STATUS.pending)[0]],["ข้อสังเกต",r=>(r.issues||[]).join("; ")]];
+function table(sep){
+  const q = v => { v=String(v??""); return sep===","? '"'+v.replace(/"/g,'""')+'"' : v.replace(/[\t\n]/g," "); };
+  return [COLS.map(c=>q(c[0])).join(sep)].concat(filtered().map(r=>COLS.map(c=>q(c[1](r))).join(sep))).join("\n");
+}
+$("copyTable").addEventListener("click", ()=>copyText(table("\t"),$("toast2"),"คัดลอกแล้ว วางใน Excel ได้เลย"));
+let downloads=null;
+$("dlCsv").addEventListener("click", async ()=>{
+  try{ await downloads.save({filename:"ทะเบียน-พตส.csv", data:"﻿"+table(",")}); }
+  catch(e){ if(e && e.code!=="cancelled") $("toast2").textContent="ดาวน์โหลดไม่สำเร็จ"; }
+});
+
+// ---------- rates view ----------
+$("rateCards").innerHTML = POS.filter(p=>p.groups.length && !p.allied).map(p=>`
+  <div class="rcard"><h3>${esc(p.label)}</h3><table><thead><tr><th>กลุ่ม</th><th>รหัส</th><th style="text-align:right">บาท/เดือน</th></tr></thead><tbody>
+  ${p.groups.map(g=>`<tr><td>กลุ่มที่ ${g.g}</td><td class="mono">${[...new Set(g.items.map(i=>i.c))].join(", ")}</td><td class="num">${baht(g.rate)}</td></tr>`).join("")}
+  </tbody></table></div>`).join("") +
+  `<div class="rcard"><h3>กลุ่มสหวิชาชีพ</h3><table><thead><tr><th>ตำแหน่ง</th><th>รหัส</th><th style="text-align:right">บาท/เดือน</th></tr></thead><tbody>
+  ${POS.filter(p=>p.allied).map(p=>`<tr><td>${esc(p.short)}</td><td class="mono">${p.groups[0].items[0].c}</td><td class="num">1,000</td></tr>`).join("")}
+  </tbody></table></div>`;
+
+// ---------- tabs ----------
+const TABS=["check","registry","rates"];
+function route(){
+  const t = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "check";
+  TABS.forEach(x=>{ $("v-"+x).hidden = x!==t; });
+  document.querySelectorAll("nav.tabs a").forEach(a=>a.setAttribute("aria-current", a.dataset.tab===t?"page":"false"));
+}
+window.addEventListener("hashchange", route); route();
+
+// ---------- example ----------
+function loadExample(){
+  $("name").value="(ตัวอย่าง) นางสาวสมใจ ตั้งใจงาน"; $("posTitle").value="พยาบาลวิชาชีพชำนาญการ"; $("unit").value="กลุ่มงานการพยาบาล งานห้องคลอด";
+  setSides(["ด้านการปฏิบัติการ"]); posSel.value="nurse"; renderCrit();
+  const inp=document.querySelector('#crit input[value="1-1"]'); inp.checked=true; current={gi:1,ii:1};
+  const d=new Date(); const y=d.getFullYear();
+  setDate("startDate",`${y-3}-06-01`); setDate("licExp",`${y+2}-03-15`);
+  evChecked=new Set(["license","x0:"+EV_ASSIGN]);
+  renderEv();
+}
+loadExample();
+
+// ---------- connect store ----------
+rows=lsLoad(); renderReg();
+(async()=>{
+  // outside claude.ai (e.g. GitHub Pages) there is no platform save, so the browser downloads the file directly
+  const localSaver = {save: async ({filename, data})=>{
+    const blob = data instanceof Blob ? data : new Blob([data]);
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=filename;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+    return {status:"saved"}; }};
+  try{ downloads = window.claude ? await window.claude.use("downloads") : localSaver; if(downloads) $("dlCsv").hidden=false; }catch(_){}
+  try{ db = window.claude ? await window.claude.use("db") : null; }catch(_){ db=null; }
+  if(!db){ $("storeNote").textContent="ทะเบียนนี้เก็บไว้ในเบราว์เซอร์เครื่องนี้เท่านั้น (ยังไม่ได้เชื่อมต่อฐานข้อมูลกลาง)"; return; }
+  col = db.collection("pts");
+  $("storeNote").textContent="ทะเบียนกลาง ผู้ที่ได้รับสิทธิแก้ไขเห็นข้อมูลชุดเดียวกัน";
+  col.onSnapshot(snap=>{ rows=snap.docs.map(d=>({...d.data(), id:d.id})); renderReg(); },
+    ()=>{ $("storeNote").textContent="เชื่อมต่อทะเบียนกลางไม่ได้ ข้อมูลที่แสดงอาจไม่เป็นปัจจุบัน"; });
+})();
+})();
+</script>
+
+</body>
+</html>
